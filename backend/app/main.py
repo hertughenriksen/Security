@@ -114,3 +114,38 @@ async def websocket_terminal(websocket: WebSocket):
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=True)
+
+from app.models.models import TerminalLog
+@app.get("/api/terminal/{log_id}")
+def get_terminal_log_details(log_id: int, db: Session = Depends(get_db)):
+    log = db.query(TerminalLog).filter(TerminalLog.id == log_id).first()
+    if not log:
+        return {"error": "Not found"}
+    return {
+        "prompt": log.prompt_used,
+        "response": log.ai_response,
+        "details": log.details,
+        "action": log.action
+    }
+
+@app.get("/api/leaderboard")
+def get_leaderboard(db: Session = Depends(get_db)):
+    repos = db.query(Repository).join(Vulnerability, Repository.id == Vulnerability.repo_id)\
+        .filter(Vulnerability.status == "fixed")\
+        .group_by(Repository.id)\
+        .order_by(func.count(Vulnerability.id).desc()).limit(10).all()
+
+    return [{"repo": r.full_name, "fixes": len([v for v in r.vulnerabilities if v.status == "fixed"]), "quality": r.code_quality_percent} for r in repos]
+
+@app.get("/api/charts")
+def get_charts_data(db: Session = Depends(get_db)):
+    import datetime
+    end_date = datetime.datetime.now()
+    start_date = end_date - datetime.timedelta(days=7)
+
+    # Very simple group by date
+    vulns = db.query(func.date(Vulnerability.created_at), func.count(Vulnerability.id))\
+        .filter(Vulnerability.created_at >= start_date)\
+        .group_by(func.date(Vulnerability.created_at)).all()
+
+    return [{"date": str(date), "count": count} for date, count in vulns]
