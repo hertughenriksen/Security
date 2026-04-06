@@ -1,0 +1,18 @@
+
+> frontend@0.1.0 start
+> next start
+
+▲ Next.js 16.2.2
+- Local:         http://localhost:3000
+- Network:       http://192.168.0.2:3000
+✓ Ready in 212ms
+Failed to fetch stats TypeError: fetch failed
+    at async e (.next/server/chunks/ssr/[root-of-the-server]__0p_2~23._.js:1:3788) {
+  [cause]: Error: getaddrinfo ENOTFOUND backend
+      at ignore-listed frames {
+    errno: -3008,
+    code: 'ENOTFOUND',
+    syscall: 'getaddrinfo',
+    hostname: 'backend'
+  }
+}

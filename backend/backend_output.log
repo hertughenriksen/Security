@@ -1,0 +1,8 @@
+INFO:     Started server process [99875]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+WARNING:  Unsupported upgrade request.
+WARNING:  No supported WebSocket library detected. Please use "pip install 'uvicorn[standard]'", or install 'websockets' or 'wsproto' manually.
+INFO:     127.0.0.1:35522 - "GET /ws/terminal HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:41086 - "GET /api/config HTTP/1.1" 200 OK
