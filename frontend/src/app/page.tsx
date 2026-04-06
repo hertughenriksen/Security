@@ -1,5 +1,8 @@
 import Terminal from '@/components/Terminal';
 import Link from 'next/link';
+import { Shield, ShieldAlert, ShieldCheck, Activity, Database, Settings, Terminal as TermIcon, Wrench } from 'lucide-react';
+
+export const dynamic = 'force-dynamic';
 
 export default async function Home() {
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://backend:8000';
@@ -7,6 +10,7 @@ export default async function Home() {
     total_repos_scanned: 0,
     total_vulnerabilities_found: 0,
     vulnerabilities_fixed: 0,
+    issues_fixed: 0,
     total_cost_usd: 0
   };
   let models = [];
@@ -23,68 +27,86 @@ export default async function Home() {
   }
 
   return (
-    <main className="min-h-screen bg-black text-white p-8">
+    <main className="min-h-screen text-white p-4 md:p-8">
       <div className="max-w-7xl mx-auto space-y-8">
-        <header className="flex justify-between items-center pb-8 border-b border-gray-800">
+        <header className="flex flex-col md:flex-row justify-between items-start md:items-center pb-8 border-b border-purple-900/50">
           <div>
-            <h1 className="text-4xl font-bold bg-gradient-to-r from-blue-500 to-purple-500 bg-clip-text text-transparent">
+            <h1 className="text-4xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-purple-400 via-fuchsia-500 to-indigo-500 neon-text flex items-center gap-3">
+              <Shield className="w-10 h-10 text-purple-500" />
               AI Security Swarm
             </h1>
-            <p className="text-gray-400 mt-2">Autonomous Multi-Agent Repository Scanner</p>
+            <p className="text-purple-300 mt-2 font-medium">Autonomous Multi-Agent Intelligence</p>
           </div>
-          <nav className="space-x-4">
-            <Link href="/repositories" className="text-gray-300 hover:text-white px-4 py-2 rounded-lg hover:bg-gray-800 transition">Repositories</Link>
-            <Link href="/admin" className="text-gray-300 hover:text-white px-4 py-2 rounded-lg hover:bg-gray-800 transition">Admin Settings</Link>
+          <nav className="space-x-4 mt-6 md:mt-0 flex">
+            <Link href="/repositories" className="flex items-center gap-2 text-gray-300 hover:text-white px-5 py-2.5 rounded-lg glass-panel hover:bg-purple-900/30 transition-all shadow-[0_0_15px_rgba(168,85,247,0.15)] hover:shadow-[0_0_20px_rgba(168,85,247,0.3)]">
+              <Database className="w-4 h-4" /> Repositories
+            </Link>
+            <Link href="/admin" className="flex items-center gap-2 text-gray-300 hover:text-white px-5 py-2.5 rounded-lg glass-panel hover:bg-purple-900/30 transition-all shadow-[0_0_15px_rgba(168,85,247,0.15)] hover:shadow-[0_0_20px_rgba(168,85,247,0.3)]">
+              <Settings className="w-4 h-4" /> Admin
+            </Link>
           </nav>
         </header>
 
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div className="bg-gray-900 p-6 rounded-xl border border-gray-800">
-            <h3 className="text-gray-400 text-sm font-medium">Repositories Scanned</h3>
-            <p className="text-3xl font-bold mt-2">{stats.total_repos_scanned}</p>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+          <div className="glass-panel p-6 rounded-2xl relative overflow-hidden group">
+            <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity"><Database className="w-16 h-16 text-blue-400" /></div>
+            <h3 className="text-purple-300/80 text-sm font-semibold uppercase tracking-wider">Repos Scanned</h3>
+            <p className="text-4xl font-black mt-3 text-white">{stats.total_repos_scanned}</p>
           </div>
-          <div className="bg-gray-900 p-6 rounded-xl border border-gray-800">
-            <h3 className="text-gray-400 text-sm font-medium">Vulnerabilities Found</h3>
-            <p className="text-3xl font-bold mt-2 text-yellow-500">{stats.total_vulnerabilities_found}</p>
+          <div className="glass-panel p-6 rounded-2xl relative overflow-hidden group">
+            <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity"><ShieldAlert className="w-16 h-16 text-yellow-500" /></div>
+            <h3 className="text-purple-300/80 text-sm font-semibold uppercase tracking-wider">Vulns Found</h3>
+            <p className="text-4xl font-black mt-3 text-yellow-400">{stats.total_vulnerabilities_found}</p>
           </div>
-          <div className="bg-gray-900 p-6 rounded-xl border border-gray-800">
-            <h3 className="text-gray-400 text-sm font-medium">Vulnerabilities Fixed</h3>
-            <p className="text-3xl font-bold mt-2 text-green-500">{stats.vulnerabilities_fixed}</p>
+          <div className="glass-panel p-6 rounded-2xl relative overflow-hidden group">
+            <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity"><ShieldCheck className="w-16 h-16 text-green-500" /></div>
+            <h3 className="text-purple-300/80 text-sm font-semibold uppercase tracking-wider">Vulns Fixed</h3>
+            <p className="text-4xl font-black mt-3 text-green-400">{stats.vulnerabilities_fixed}</p>
           </div>
-          <div className="bg-gray-900 p-6 rounded-xl border border-gray-800">
-            <h3 className="text-gray-400 text-sm font-medium">Total AI Cost</h3>
-            <p className="text-3xl font-bold mt-2 text-purple-400">${stats.total_cost_usd.toFixed(2)}</p>
+          <div className="glass-panel p-6 rounded-2xl relative overflow-hidden group">
+            <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity"><Wrench className="w-16 h-16 text-cyan-500" /></div>
+            <h3 className="text-purple-300/80 text-sm font-semibold uppercase tracking-wider">Issues Fixed</h3>
+            <p className="text-4xl font-black mt-3 text-cyan-400">{stats.issues_fixed || 0}</p>
+          </div>
+          <div className="glass-panel p-6 rounded-2xl relative overflow-hidden group">
+            <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity"><Activity className="w-16 h-16 text-purple-400" /></div>
+            <h3 className="text-purple-300/80 text-sm font-semibold uppercase tracking-wider">Swarm Cost</h3>
+            <p className="text-4xl font-black mt-3 text-purple-300">${stats.total_cost_usd.toFixed(2)}</p>
           </div>
         </div>
 
         <div className="space-y-4">
-          <h2 className="text-2xl font-semibold">Live Agent Terminals</h2>
+          <h2 className="text-2xl font-bold flex items-center gap-2 text-purple-100">
+            <TermIcon className="w-6 h-6 text-purple-500" /> Live Agent Uplinks
+          </h2>
           <Terminal />
         </div>
 
-        <div className="space-y-4">
-          <h2 className="text-2xl font-semibold">Model Usage Stats</h2>
-          <div className="bg-gray-900 rounded-xl border border-gray-800 overflow-hidden">
+        <div className="space-y-4 pb-12">
+          <h2 className="text-2xl font-bold flex items-center gap-2 text-purple-100">
+            <Activity className="w-6 h-6 text-purple-500" /> Intelligence Metrics
+          </h2>
+          <div className="glass-panel rounded-2xl overflow-hidden">
             <table className="w-full text-left">
-              <thead className="bg-gray-800">
+              <thead className="bg-purple-950/40 border-b border-purple-900/50">
                 <tr>
-                  <th className="p-4 font-medium text-gray-300">Model Name</th>
-                  <th className="p-4 font-medium text-gray-300">Requests</th>
-                  <th className="p-4 font-medium text-gray-300">Tokens Used</th>
-                  <th className="p-4 font-medium text-gray-300">Total Cost</th>
+                  <th className="p-5 font-semibold text-purple-200">Model Name</th>
+                  <th className="p-5 font-semibold text-purple-200">Invocations</th>
+                  <th className="p-5 font-semibold text-purple-200">Compute (Tokens)</th>
+                  <th className="p-5 font-semibold text-purple-200">Capital Burn</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-800">
+              <tbody className="divide-y divide-purple-900/30">
                 {models.map((m: any) => (
-                  <tr key={m.model}>
-                    <td className="p-4 font-mono text-sm text-blue-400">{m.model}</td>
-                    <td className="p-4 text-gray-300">{m.requests}</td>
-                    <td className="p-4 text-gray-300">{m.tokens.toLocaleString()}</td>
-                    <td className="p-4 text-yellow-500">${m.cost.toFixed(4)}</td>
+                  <tr key={m.model} className="hover:bg-purple-900/20 transition-colors">
+                    <td className="p-5 font-mono text-sm text-fuchsia-300">{m.model}</td>
+                    <td className="p-5 text-gray-300">{m.requests}</td>
+                    <td className="p-5 text-gray-300">{m.tokens.toLocaleString()}</td>
+                    <td className="p-5 text-purple-300 font-medium">${m.cost.toFixed(4)}</td>
                   </tr>
                 ))}
                 {models.length === 0 && (
-                  <tr><td colSpan={4} className="p-4 text-center text-gray-500">No data available yet</td></tr>
+                  <tr><td colSpan={4} className="p-8 text-center text-purple-300/50 italic">Swarm intelligence has not yet initialized.</td></tr>
                 )}
               </tbody>
             </table>

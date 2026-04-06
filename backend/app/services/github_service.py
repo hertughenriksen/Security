@@ -112,3 +112,21 @@ class GitHubService:
         except Exception as e:
             logger.error(f"Error creating PR for {original_repo_full_name}: {str(e)}")
             raise
+
+    def get_open_issues(self, repo_full_name: str, limit: int = 5):
+        if not self.gh:
+            return []
+        try:
+            repo = self.gh.get_repo(repo_full_name)
+            # Fetch open issues that are not pull requests
+            issues = repo.get_issues(state="open", sort="created", direction="desc")
+            results = []
+            for issue in issues:
+                if not issue.pull_request:
+                    results.append(issue)
+                if len(results) >= limit:
+                    break
+            return results
+        except Exception as e:
+            logger.error(f"Error fetching issues for {repo_full_name}: {str(e)}")
+            return []
