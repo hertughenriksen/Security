@@ -54,7 +54,7 @@ class IssueFix(Base):
     repo_id = Column(Integer, ForeignKey("repositories.id"))
     issue_number = Column(Integer)
     issue_title = Column(String)
-    status = Column(Enum(VulnerabilityStatus), default=VulnerabilityStatus.FOUND) # Reusing Enum for simplicity
+    status = Column(Enum(VulnerabilityStatus), default=VulnerabilityStatus.FOUND)
     pr_url = Column(String, nullable=True)
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime, onupdate=func.now())
@@ -79,3 +79,16 @@ class BotConfig(Base):
     key = Column(String, unique=True, index=True)
     value = Column(JSON)
     updated_at = Column(DateTime, onupdate=func.now())
+
+class TerminalLog(Base):
+    __tablename__ = "terminal_logs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    bot_id = Column(String, index=True)
+    action = Column(String)
+    details = Column(Text)
+    model = Column(String, nullable=True)
+    cost = Column(Float, default=0.0)
+    prompt_used = Column(Text, nullable=True)
+    ai_response = Column(Text, nullable=True)
+    created_at = Column(DateTime, server_default=func.now())
