@@ -14,7 +14,7 @@ sys.path.append(os.path.dirname(os.path.dirname(__file__)))
 
 from app.core.database import get_db, Base, engine
 from app.core.config import settings
-from app.models.models import Vulnerability, Repository, ModelStat, BotConfig
+from app.models.models import Vulnerability, Repository, ModelStat, BotConfig, IssueFix
 
 app = FastAPI(title="AI Security Bot API")
 
@@ -31,6 +31,7 @@ def get_dashboard_stats(db: Session = Depends(get_db)):
     total_repos = db.query(Repository).count()
     total_vulns = db.query(Vulnerability).count()
     fixed_vulns = db.query(Vulnerability).filter(Vulnerability.status == "fixed").count()
+    fixed_issues = db.query(IssueFix).filter(IssueFix.status == "fixed").count()
 
     severity_counts = db.query(Vulnerability.severity, func.count(Vulnerability.id)).group_by(Vulnerability.severity).all()
     severity_dict = {sev: count for sev, count in severity_counts}
@@ -41,13 +42,13 @@ def get_dashboard_stats(db: Session = Depends(get_db)):
         "total_repos_scanned": total_repos,
         "total_vulnerabilities_found": total_vulns,
         "vulnerabilities_fixed": fixed_vulns,
+        "issues_fixed": fixed_issues,
         "severity_breakdown": severity_dict,
         "total_cost_usd": round(cost_usd, 4)
     }
 
 @app.get("/api/models")
 def get_model_stats(db: Session = Depends(get_db)):
-    # Group costs and usage by model
     stats = db.query(
         ModelStat.model_name,
         func.count(ModelStat.id).label("requests"),
@@ -86,27 +87,23 @@ def update_config(payload: ConfigUpdate, db: Session = Depends(get_db)):
     db.commit()
     return {"status": "success"}
 
-# WebSocket for live terminal stream
 @app.websocket("/ws/terminal")
 async def websocket_terminal(websocket: WebSocket):
     await websocket.accept()
-    # Connect to Redis async
     redis_conn = aioredis.from_url(settings.REDIS_URL, decode_responses=True)
     pubsub = redis_conn.pubsub()
     await pubsub.subscribe("terminal_logs")
 
     try:
-        # Send recent history first
         history = await redis_conn.lrange("terminal_logs_history", 0, 50)
         for msg in reversed(history):
             await websocket.send_text(msg)
 
-        # Listen for new messages
         while True:
             message = await pubsub.get_message(ignore_subscribe_messages=True, timeout=1.0)
             if message:
                 await websocket.send_text(message["data"])
-            await asyncio.sleep(0.1) # Prevent tight loop
+            await asyncio.sleep(0.1)
     except WebSocketDisconnect:
         pass
     finally:

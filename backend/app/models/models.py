@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, DateTime, Text, Enum, JSON, Float, Boolean, ForeignKey
+from sqlalchemy import Column, Integer, String, DateTime, Text, Enum, JSON, Float, ForeignKey, Boolean
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.models.base import Base
@@ -29,6 +29,7 @@ class Repository(Base):
     created_at = Column(DateTime, server_default=func.now())
 
     vulnerabilities = relationship("Vulnerability", back_populates="repository")
+    issues_fixed = relationship("IssueFix", back_populates="repository")
 
 class Vulnerability(Base):
     __tablename__ = "vulnerabilities"
@@ -46,12 +47,27 @@ class Vulnerability(Base):
 
     repository = relationship("Repository", back_populates="vulnerabilities")
 
+class IssueFix(Base):
+    __tablename__ = "issue_fixes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    repo_id = Column(Integer, ForeignKey("repositories.id"))
+    issue_number = Column(Integer)
+    issue_title = Column(String)
+    status = Column(Enum(VulnerabilityStatus), default=VulnerabilityStatus.FOUND) # Reusing Enum for simplicity
+    pr_url = Column(String, nullable=True)
+    created_at = Column(DateTime, server_default=func.now())
+    updated_at = Column(DateTime, onupdate=func.now())
+
+    repository = relationship("Repository", back_populates="issues_fixed")
+
 class ModelStat(Base):
     __tablename__ = "model_stats"
 
     id = Column(Integer, primary_key=True, index=True)
     model_name = Column(String, index=True)
-    task_type = Column(String) # e.g., "find", "verify", "fix"
+    provider = Column(String, nullable=True) # E.g., openai, anthropic
+    task_type = Column(String) # e.g., "find", "verify", "fix", "issue_fix"
     tokens_used = Column(Integer, default=0)
     cost_usd = Column(Float, default=0.0) # Cost in USD
     created_at = Column(DateTime, server_default=func.now())

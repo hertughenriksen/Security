@@ -6,7 +6,7 @@ from app.core.database import SessionLocal
 from app.services.github_service import GitHubService
 from app.services.ai_engine import AIEngine
 from app.services.terminal_logger import TerminalLogger
-from app.models.models import BotConfig, Vulnerability, VulnerabilityStatus, Repository
+from app.models.models import BotConfig, Vulnerability, VulnerabilityStatus, Repository, IssueFix
 
 logger = logging.getLogger(__name__)
 
@@ -28,8 +28,8 @@ def scan_repository_task(repo_full_name: str, bot_id: str):
         verifier_model = get_config_val(db, "verifier_model", "gpt-4o-mini")
         fixer_model = get_config_val(db, "fixer_model", "gpt-4o")
         use_verifier = get_config_val(db, "use_verifier", True)
+        scan_issues = get_config_val(db, "scan_issues", False)
 
-        # 2. Get repository contents
         TerminalLogger.log(bot_id, "SCRAPING", f"Fetching contents from {repo_full_name}")
         if not gh_service.gh:
             TerminalLogger.log(bot_id, "ERROR", "GitHub token not configured")
@@ -38,8 +38,6 @@ def scan_repository_task(repo_full_name: str, bot_id: str):
         repo = gh_service.gh.get_repo(repo_full_name)
         db_repo = gh_service.get_or_create_repo_record(repo)
 
-        # Simplified: we just grab the README and maybe a main.py/index.js for demo
-        # In a real scenario, we'd traverse the tree
         try:
             readme = repo.get_readme()
             content = readme.decoded_content.decode('utf-8')
@@ -59,7 +57,51 @@ def scan_repository_task(repo_full_name: str, bot_id: str):
         if "stats" in health_res:
             TerminalLogger.log(bot_id, "COST", f"Health check cost", model=health_res["stats"].get("model"), cost=health_res["stats"].get("cost"))
 
-        # 4. Find Vulnerabilities
+        # --- GITHUB ISSUES WORKFLOW ---
+        if scan_issues:
+            TerminalLogger.log(bot_id, "SCANNING", "Looking for open GitHub issues...")
+            issues = gh_service.get_open_issues(repo_full_name, limit=3)
+
+            for issue in issues:
+                TerminalLogger.log(bot_id, "ANALYZING", f"Can I fix issue #{issue.number}: {issue.title}?", model=fixer_model)
+                issue_res = ai_engine.analyze_and_fix_issue(content, issue.title, issue.body or "", model=fixer_model)
+
+                if "stats" in issue_res:
+                    TerminalLogger.log(bot_id, "COST", f"Issue analysis cost", model=issue_res["stats"].get("model"), cost=issue_res["stats"].get("cost"))
+
+                can_fix = issue_res["result"].get("can_fix", False)
+                if can_fix:
+                    new_content = issue_res["result"].get("fixed_code")
+                    TerminalLogger.log(bot_id, "FIXING", f"Attempting to fix issue #{issue.number}...")
+
+                    try:
+                        forked_repo = gh_service.fork_repository(repo_full_name)
+                        branch_name = f"ai-sec-issue-{issue.number}-{random.randint(1000,9999)}"
+                        gh_service.create_branch_and_commit(
+                            forked_repo, branch_name, file_path, new_content,
+                            f"Fix: {issue.title} (#{issue.number})"
+                        )
+                        pr_url = gh_service.create_pull_request(
+                            repo_full_name, forked_repo.owner.login, branch_name,
+                            title=f"Fix: {issue.title}",
+                            body=f"This PR was generated automatically by AI Security Swarm to resolve #{issue.number}.\n\n**Reasoning:** {issue_res['result'].get('reason')}"
+                        )
+
+                        fix_record = IssueFix(
+                            repo_id=db_repo.id,
+                            issue_number=issue.number,
+                            issue_title=issue.title,
+                            status=VulnerabilityStatus.FIXED,
+                            pr_url=pr_url
+                        )
+                        db.add(fix_record)
+                        db.commit()
+                        TerminalLogger.log(bot_id, "SUCCESS", f"Created PR for Issue #{issue.number}: {pr_url}")
+                    except Exception as e:
+                        logger.error(f"Failed to fix issue: {e}")
+                        TerminalLogger.log(bot_id, "ERROR", f"Failed to PR for Issue #{issue.number}")
+
+        # --- SECURITY VULNERABILITIES WORKFLOW ---
         TerminalLogger.log(bot_id, "SCANNING", "Looking for security vulnerabilities...", model=finder_model)
         find_res = ai_engine.find_vulnerabilities(content, model=finder_model)
 
@@ -74,24 +116,18 @@ def scan_repository_task(repo_full_name: str, bot_id: str):
 
         TerminalLogger.log(bot_id, "FOUND", f"Found {len(vulns)} potential vulnerabilities")
 
-        # 5. Process each vulnerability
         for v in vulns:
             desc = v.get("description", "Unknown")
             severity = v.get("severity", "medium").lower()
 
             vuln_record = Vulnerability(
-                repo_id=db_repo.id,
-                file_path=file_path,
-                severity=severity,
-                description=desc,
-                status=VulnerabilityStatus.FOUND
+                repo_id=db_repo.id, file_path=file_path, severity=severity,
+                description=desc, status=VulnerabilityStatus.FOUND
             )
             db.add(vuln_record)
             db.commit()
 
             is_valid = True
-
-            # 6. Verify (Optional)
             if use_verifier:
                 TerminalLogger.log(bot_id, "VERIFYING", f"Verifying vulnerability: {desc[:30]}...", model=verifier_model)
                 verify_res = ai_engine.verify_vulnerability(content, desc, model=verifier_model)
@@ -109,7 +145,6 @@ def scan_repository_task(repo_full_name: str, bot_id: str):
                     vuln_record.status = VulnerabilityStatus.VERIFIED
                     db.commit()
 
-            # 7. Fix & PR
             if is_valid:
                 TerminalLogger.log(bot_id, "FIXING", f"Generating fix for: {desc[:30]}...", model=fixer_model)
                 fix_res = ai_engine.fix_vulnerability(content, desc, model=fixer_model)
@@ -124,17 +159,12 @@ def scan_repository_task(repo_full_name: str, bot_id: str):
                         forked_repo = gh_service.fork_repository(repo_full_name)
                         branch_name = f"ai-sec-fix-{random.randint(1000,9999)}"
                         gh_service.create_branch_and_commit(
-                            forked_repo,
-                            branch_name,
-                            file_path,
-                            new_content,
+                            forked_repo, branch_name, file_path, new_content,
                             f"Security Fix: {desc[:50]}"
                         )
 
                         pr_url = gh_service.create_pull_request(
-                            repo_full_name,
-                            forked_repo.owner.login,
-                            branch_name,
+                            repo_full_name, forked_repo.owner.login, branch_name,
                             title=f"Security Fix: Automated resolution of {severity} vulnerability",
                             body=f"This PR was generated automatically by AI Security Bot.\n\n**Issue:** {desc}\n\n**Severity:** {severity.upper()}"
                         )
@@ -160,13 +190,10 @@ def scan_repository_task(repo_full_name: str, bot_id: str):
 
 @shared_task
 def discover_and_dispatch():
-    """Runs periodically to find new repos and dispatch scanner tasks"""
     db = SessionLocal()
     try:
-        # Check if master switch is on
         is_active = get_config_val(db, "is_active", True)
-        if not is_active:
-            return
+        if not is_active: return
 
         max_agents = int(get_config_val(db, "max_agents", 4))
         target_theme = get_config_val(db, "target_theme", None)
@@ -177,7 +204,6 @@ def discover_and_dispatch():
 
         for i, repo in enumerate(repos):
             bot_id = f"BOT-{i+1}-{random.choice(string.ascii_uppercase)}{random.randint(10,99)}"
-            # Dispatch to celery worker
             scan_repository_task.delay(repo.full_name, bot_id)
 
     finally:
