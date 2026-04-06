@@ -42,7 +42,7 @@ The application is fully containerized with Docker. You **do not** need to manua
 
 1.  **Clone the repository:**
     ```bash
-    git clone https://github.com/yourusername/ai-security-swarm.git
+    git clone https://github.com/hertughenriksen/ai-security-swarm.git
     cd ai-security-swarm
     ```
 
