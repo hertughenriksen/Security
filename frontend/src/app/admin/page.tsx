@@ -7,7 +7,7 @@ export default function Admin() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    fetch('/api/config') // We'll proxy this in next.config.ts if needed, or use full URL
+    fetch('/api/config')
       .then(res => {
         if(!res.ok) throw new Error("Need full URL");
         return res.json();
@@ -25,6 +25,11 @@ export default function Admin() {
         verifier_model: data.verifier_model ?? 'gpt-4o-mini',
         fixer_model: data.fixer_model ?? 'gpt-4o',
         use_verifier: data.use_verifier ?? true,
+        github_token: data.github_token ?? '',
+        openai_api_key: data.openai_api_key ?? '',
+        anthropic_api_key: data.anthropic_api_key ?? '',
+        gemini_api_key: data.gemini_api_key ?? '',
+        groq_api_key: data.groq_api_key ?? ''
       }))
       .catch(console.error);
   }, []);
@@ -110,6 +115,42 @@ export default function Admin() {
               </div>
             </div>
             <p className="text-xs text-gray-500 mt-2">Supports any LiteLLM compatible string (e.g. gpt-4o, claude-3-haiku-20240307, ollama/llama3)</p>
+          </div>
+
+          <div className="pt-6 border-t border-gray-800">
+            <h3 className="text-lg font-medium mb-4">API Keys & Credentials</h3>
+            <p className="text-sm text-gray-400 mb-6">These are securely stored in your local database for the agent to use. No need to manage a .env file!</p>
+
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-gray-300 flex justify-between">
+                    <span>GitHub Personal Access Token</span>
+                    <span className="text-xs text-red-400">Required for forking & PRs</span>
+                </label>
+                <input type="password" placeholder="ghp_xxxxxxxxxxxx" value={config.github_token || ''} onChange={e => setConfig({...config, github_token: e.target.value})} className="w-full bg-black border border-gray-700 rounded-lg p-2.5 text-white font-mono text-sm" />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-gray-300">OpenAI API Key</label>
+                <input type="password" placeholder="sk-xxxxxxxxxxxx" value={config.openai_api_key || ''} onChange={e => setConfig({...config, openai_api_key: e.target.value})} className="w-full bg-black border border-gray-700 rounded-lg p-2.5 text-white font-mono text-sm" />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-gray-300">Anthropic API Key</label>
+                <input type="password" placeholder="sk-ant-xxxxxxxxxxxx" value={config.anthropic_api_key || ''} onChange={e => setConfig({...config, anthropic_api_key: e.target.value})} className="w-full bg-black border border-gray-700 rounded-lg p-2.5 text-white font-mono text-sm" />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium text-gray-300">Google Gemini API Key</label>
+                    <input type="password" placeholder="AIzaSy..." value={config.gemini_api_key || ''} onChange={e => setConfig({...config, gemini_api_key: e.target.value})} className="w-full bg-black border border-gray-700 rounded-lg p-2.5 text-white font-mono text-sm" />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium text-gray-300">Groq API Key</label>
+                    <input type="password" placeholder="gsk_..." value={config.groq_api_key || ''} onChange={e => setConfig({...config, groq_api_key: e.target.value})} className="w-full bg-black border border-gray-700 rounded-lg p-2.5 text-white font-mono text-sm" />
+                  </div>
+              </div>
+            </div>
           </div>
 
           <div className="pt-6 flex justify-end">
