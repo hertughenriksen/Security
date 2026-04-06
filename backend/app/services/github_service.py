@@ -1,12 +1,11 @@
 import os
 import random
 import logging
-import base64
 from datetime import datetime, timedelta
 from github import Github, GithubException
 from github.Repository import Repository as GithubRepository
 from sqlalchemy.orm import Session
-from app.models.models import Repository, Vulnerability
+from app.models.models import Repository, BotConfig
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
@@ -14,7 +13,9 @@ logger = logging.getLogger(__name__)
 class GitHubService:
     def __init__(self, db: Session):
         self.db = db
-        self.token = settings.GITHUB_TOKEN
+        # Fetch token from DB first, fallback to env
+        db_token = db.query(BotConfig).filter(BotConfig.key == "github_token").first()
+        self.token = db_token.value if db_token and db_token.value else settings.GITHUB_TOKEN
         self.gh = Github(self.token) if self.token else None
 
     def search_repositories(self, theme: str = None, max_age_days: int = 30, limit: int = 10) -> list[GithubRepository]:
@@ -29,13 +30,11 @@ class GitHubService:
         if theme:
             query += f" topic:{theme}"
         else:
-            # Maybe look for repos with security in mind or just random popular
             query += " stars:>100"
 
         try:
             repos = self.gh.search_repositories(query=query, sort="stars", order="desc")
 
-            # Convert to list and limit
             results = []
             for repo in repos:
                 results.append(repo)
@@ -72,7 +71,6 @@ class GitHubService:
 
         repo = self.gh.get_repo(repo_full_name)
         try:
-            # This creates a fork in the authenticated user's account
             forked_repo = self.gh.get_user().create_fork(repo)
             return forked_repo
         except Exception as e:
@@ -80,25 +78,22 @@ class GitHubService:
             raise
 
     def create_branch_and_commit(self, forked_repo: GithubRepository, branch_name: str, file_path: str, new_content: str, commit_message: str):
-        # Get default branch
         source_branch = forked_repo.default_branch
         ref = forked_repo.get_git_ref(f"heads/{source_branch}")
 
-        # Create new branch
         try:
             forked_repo.create_git_ref(ref=f"refs/heads/{branch_name}", sha=ref.object.sha)
         except GithubException as e:
-            if e.status == 422: # Reference already exists
+            if e.status == 422:
                 pass
             else:
                 raise
 
-        # Get file contents to update
         try:
             contents = forked_repo.get_contents(file_path, ref=branch_name)
             forked_repo.update_file(contents.path, commit_message, new_content, contents.sha, branch=branch_name)
         except GithubException as e:
-            if e.status == 404: # File doesn't exist, create it
+            if e.status == 404:
                 forked_repo.create_file(file_path, commit_message, new_content, branch=branch_name)
             else:
                 raise

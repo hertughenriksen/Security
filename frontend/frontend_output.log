@@ -16,3 +16,13 @@ Failed to fetch stats TypeError: fetch failed
     hostname: 'backend'
   }
 }
+Failed to fetch stats TypeError: fetch failed
+    at async e (.next/server/chunks/ssr/[root-of-the-server]__0p_2~23._.js:1:3788) {
+  [cause]: Error: getaddrinfo ENOTFOUND backend
+      at ignore-listed frames {
+    errno: -3008,
+    code: 'ENOTFOUND',
+    syscall: 'getaddrinfo',
+    hostname: 'backend'
+  }
+}

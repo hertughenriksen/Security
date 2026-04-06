@@ -1,16 +1,27 @@
 import litellm
 import json
+import os
 import logging
 from sqlalchemy.orm import Session
-from app.models.models import ModelStat
+from app.models.models import ModelStat, BotConfig
 
 logger = logging.getLogger(__name__)
 
 class AIEngine:
     def __init__(self, db: Session):
         self.db = db
-        # Setup specific keys if needed, though LiteLLM usually uses env vars
-        # (e.g. OPENAI_API_KEY, ANTHROPIC_API_KEY)
+        # Dynamically set API keys from DB to environment so litellm can pick them up
+        keys_to_set = [
+            ("openai_api_key", "OPENAI_API_KEY"),
+            ("anthropic_api_key", "ANTHROPIC_API_KEY"),
+            ("gemini_api_key", "GEMINI_API_KEY"),
+            ("groq_api_key", "GROQ_API_KEY")
+        ]
+
+        for db_key, env_var in keys_to_set:
+            conf = self.db.query(BotConfig).filter(BotConfig.key == db_key).first()
+            if conf and conf.value:
+                os.environ[env_var] = str(conf.value)
 
     def _track_cost(self, response, task_type: str):
         try:
@@ -30,7 +41,6 @@ class AIEngine:
             self.db.add(stat)
             self.db.commit()
 
-            # Return cost and model info for live terminal logging
             return {"model": model, "cost": cost, "tokens": tokens}
         except Exception as e:
             logger.error(f"Failed to track cost: {e}")
@@ -45,7 +55,7 @@ class AIEngine:
 
         Code:
         ```
-        {code_content[:15000]}  # limit context
+        {code_content[:15000]}
         ```
         """
         try:
@@ -54,10 +64,8 @@ class AIEngine:
                 messages=[{"role": "user", "content": prompt}],
                 response_format={ "type": "json_object" }
             )
-
             stats = self._track_cost(response, "health_analysis")
             content = response.choices[0].message.content
-
             return {
                 "result": json.loads(content),
                 "stats": stats
@@ -88,10 +96,8 @@ class AIEngine:
                 messages=[{"role": "user", "content": prompt}],
                 response_format={ "type": "json_object" }
             )
-
             stats = self._track_cost(response, "find")
             content = response.choices[0].message.content
-
             return {
                 "result": json.loads(content),
                 "stats": stats
@@ -119,10 +125,8 @@ class AIEngine:
                 messages=[{"role": "user", "content": prompt}],
                 response_format={ "type": "json_object" }
             )
-
             stats = self._track_cost(response, "verify")
             content = response.choices[0].message.content
-
             return {
                 "result": json.loads(content),
                 "stats": stats
@@ -148,16 +152,12 @@ class AIEngine:
                 model=model,
                 messages=[{"role": "user", "content": prompt}]
             )
-
             stats = self._track_cost(response, "fix")
             content = response.choices[0].message.content
-
-            # Clean up markdown code blocks if the model included them
             if content.startswith("```"):
                 content = "\n".join(content.split("\n")[1:])
             if content.endswith("```"):
                 content = "\n".join(content.split("\n")[:-1])
-
             return {
                 "fixed_code": content.strip(),
                 "stats": stats

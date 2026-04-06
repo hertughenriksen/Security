@@ -12,8 +12,8 @@ Website / Dashboard (Local): [http://localhost:3000](http://localhost:3000)
   - **Fixer Agent:** A "High IQ" model that rewrites the vulnerable code and generates a secure patch.
 - **Autonomous GitHub Integration:** Automatically searches for repos based on themes/stars, forks them to your account, creates a branch, commits the AI-generated fix, and opens a detailed Pull Request.
 - **Real-Time Live Terminals:** Watch the swarm work in real-time through WebSocket-powered terminal logs on the dashboard.
-- **Model Agnostic & Cost Tracking:** Powered by `LiteLLM`, you can use OpenAI, Anthropic, or even local open-source models. The system tracks token usage and precise USD costs for every single action.
-- **Admin Control Panel:** Configure the maximum number of parallel agents, target specific repository themes, turn the verifier on/off, and switch out LLM models on the fly.
+- **Model Agnostic & Cost Tracking:** Powered by `LiteLLM`, you can use OpenAI, Anthropic, Gemini, Groq or even local open-source models. The system tracks token usage and precise USD costs for every single action.
+- **Easy Browser-based Admin Panel:** Configure everything directly from the Next.js frontend! No `.env` files required. Set your API keys, maximum number of parallel agents, target specific repository themes, turn the verifier on/off, and switch out LLM models on the fly.
 
 ## Tech Stack
 
@@ -23,12 +23,10 @@ Website / Dashboard (Local): [http://localhost:3000](http://localhost:3000)
 
 ## Setup & Installation
 
-The application is fully containerized with Docker, making it easy to run locally or deploy to the cloud.
+The application is fully containerized with Docker, making it easy to run locally or deploy to the cloud. You **do not** need to manually manage environment variables; you configure everything from the frontend Admin dashboard!
 
 ### Prerequisites
 - Docker & Docker Compose
-- A GitHub Personal Access Token (with `repo` permissions to allow forking and opening PRs)
-- API Keys for your preferred AI providers (e.g., `OPENAI_API_KEY`)
 
 ### Quick Start
 
@@ -38,27 +36,23 @@ The application is fully containerized with Docker, making it easy to run locall
    cd ai-security-swarm
    ```
 
-2. **Configure Environment Variables:**
-   Create a `.env` file in the `backend/` directory:
-   ```env
-   GITHUB_TOKEN=your_github_personal_access_token
-   OPENAI_API_KEY=your_openai_api_key
-   # Add any other keys for Anthropic, Groq, etc., if you plan to use them
-   ```
-
-3. **Run the Application:**
+2. **Run the Application:**
    ```bash
    docker-compose up --build
    ```
 
-4. **Initialize the Database:**
+3. **Initialize the Database:**
    In a separate terminal, run the initial database migrations:
    ```bash
    docker-compose exec backend alembic upgrade head
    ```
 
-5. **Access the Dashboard:**
-   Open your browser and navigate to [http://localhost:3000](http://localhost:3000). Go to the "Admin Settings" tab to configure your models and turn the master switch **ON** to start the swarm!
+4. **Access the Dashboard & Configure Keys:**
+   - Open your browser and navigate to [http://localhost:3000](http://localhost:3000).
+   - Go to the **Admin Settings** tab.
+   - Enter your **GitHub Personal Access Token** (needs `repo` permissions to allow forking and opening PRs).
+   - Enter your **API Keys** for your preferred AI providers (e.g., OpenAI, Anthropic, Gemini).
+   - Configure your models, turn the master switch **ON**, and save to start the swarm!
 
 ## Architecture Overview
 
