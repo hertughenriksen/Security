@@ -18,7 +18,7 @@ Welcome to **AI Security Swarm**! A fully autonomous, multi-agent AI system desi
     *   **Finder Agent (Semgrep + Context):** Clones codebases locally and uses lightning-fast static analysis (Semgrep) to pinpoint vulnerabilities.
     *   **Verifier Agent:** Acts as a strict quality gate, reviewing the Finder's discoveries using a fast LLM to drastically reduce false positives.
     *   **Fixer Agent (High IQ):** Rewrites the vulnerable code locally to generate a secure patch.
-*   **The Sandbox Testing Loop 🧪:** The Swarm doesn't just guess! It applies the AI's fix locally and attempts to run the repository's test suite (e.g., `npm test`, `pytest`). If the test fails, it feeds the error back to the AI for a second attempt before opening a PR!
+*   **The Sandbox Testing Loop 🧪:** The Swarm doesn't just guess! It applies the AI's fix locally and attempts to run the repository's test suite. If the test fails, it feeds the error back to the AI for a second attempt before opening a PR!
 *   **GitHub Issue Fixer 🐛:** The swarm can be configured to autonomously find open GitHub Issues on repositories, read the codebase context, and submit PRs resolving them.
 *   **Intelligent Quota Fallback 🔄:** Supply multiple API keys for each provider (OpenAI, Anthropic, Gemini, Groq, Vertex). If one key hits a rate limit, the Swarm rolls over to the next. If all exhaust, it randomly shifts to a different provider to maintain 100% uptime.
 *   **Real-Time Live Terminals 💻:** Watch the swarm work in real-time through WebSocket-powered terminal logs. **Click any log** to instantly view the exact prompt and response the AI processed!
@@ -33,49 +33,111 @@ Welcome to **AI Security Swarm**! A fully autonomous, multi-agent AI system desi
 
 ## 🚀 Setup & Installation
 
-The application is fully containerized with Docker. You **do not** need to manually manage `.env` files; you configure everything directly from the gorgeous frontend Admin dashboard!
+You can run the AI Security Swarm either fully containerized via **Docker** (Recommended) or **Locally** directly on your machine. You **do not** need to manually manage \`.env\` files; you configure everything directly from the gorgeous frontend Admin dashboard!
 
-### Prerequisites
-*   Docker & Docker Compose
-
-### Quick Start
+### 🐳 Option A: Docker Compose (Recommended - Mac/Linux/Windows)
 
 1.  **Clone the repository:**
-    ```bash
+    \`\`\`bash
     git clone https://github.com/hertughenriksen/Security.git
     cd Security
-    ```
+    \`\`\`
 
 2.  **Run the Application:**
-    ```bash
+    \`\`\`bash
     docker-compose up --build
-    ```
+    \`\`\`
 
 3.  **Initialize the Database:**
     In a separate terminal window, run the initial database migrations:
-    ```bash
+    \`\`\`bash
     docker-compose exec backend alembic upgrade head
-    ```
+    \`\`\`
 
-4.  **Access the Dashboard & Configure Keys:**
-    *   Open your browser and navigate to [http://localhost:3000](http://localhost:3000).
-    *   Go to the **Admin Settings** tab.
-    *   Enter your **GitHub Personal Access Token** (needs `repo` permissions to allow forking and opening PRs).
-    *   Add your **API Keys** for your preferred AI providers.
-    *   Select your models from the searchable dropdown, turn the master switch **ON**, and hit Save to launch the swarm!
+### 💻 Option B: Local Setup (Mac & Linux Without Docker)
+
+*Prerequisites: Python 3.11+, Node.js 18+, and Redis running locally on default port 6379.*
+
+1.  **Clone the repository:**
+    \`\`\`bash
+    git clone https://github.com/hertughenriksen/Security.git
+    cd Security
+    \`\`\`
+
+2.  **Use the Helper Script (Fastest):**
+    \`\`\`bash
+    chmod +x start_local.sh
+    ./start_local.sh
+    \`\`\`
+    *This will automatically install dependencies, start Redis (if needed), launch the backend, Celery workers, and the frontend server simultaneously.*
+
+### 🪟 Option C: Local Setup (Windows localhost Without Docker)
+
+*Prerequisites: Python 3.11+ and Node.js 18+ installed on Windows. Celery requires Redis as a message broker. Native Redis does not officially support Windows, so you must install Redis via WSL (Windows Subsystem for Linux) or install a Windows port like Memurai.*
+
+1.  **Clone the repository:**
+    Open PowerShell or Git Bash:
+    \`\`\`text
+    git clone https://github.com/hertughenriksen/Security.git
+    cd Security
+    \`\`\`
+
+2.  **Setup Backend (FastAPI & Celery):**
+    Open a PowerShell terminal for your backend:
+    \`\`\`text
+    cd backend
+    python -m virtualenv venv
+    .\venv\Scripts\activate
+    pip install -r requirements.txt
+
+    # Initialize the local SQLite database
+    alembic upgrade head
+
+    # Start the FastAPI server
+    set PYTHONPATH=$PWD
+    uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    \`\`\`
+
+3.  **Start the Windows Celery Workers:**
+    Open two *new* separate PowerShell windows, activate the environment (\`.\venv\Scripts\activate\`) in each, and run:
+
+    **Terminal A (The Worker):** Note the \`-P solo\` flag, which is strictly required to run Celery locally on Windows!
+    \`\`\`text
+    cd backend
+    set PYTHONPATH=$PWD
+    celery -A app.core.celery_app worker -P solo --loglevel=info
+    \`\`\`
+
+    **Terminal B (The Scheduler):**
+    \`\`\`text
+    cd backend
+    set PYTHONPATH=$PWD
+    celery -A app.core.celery_app beat --loglevel=info
+    \`\`\`
+
+4.  **Setup Frontend (Next.js):**
+    Open a final PowerShell window:
+    \`\`\`text
+    cd frontend
+    npm install
+    # Launch Next.js
+    npx next dev
+    \`\`\`
+
+### ⚙️ Final Configuration Step (All Platforms)
+*   Open your browser and navigate to [http://localhost:3000](http://localhost:3000).
+*   Go to the **Admin Settings** tab.
+*   Enter your **GitHub Personal Access Token** (needs \`repo\` permissions to allow forking and opening PRs).
+*   Add your **API Keys** for your preferred AI providers.
+*   Select your models from the searchable dropdown, turn the master switch **ON**, and hit Save to launch the swarm!
 
 ---
 
-## 🧠 Architecture Overview
+## 📚 Documentation Site
 
-1.  The **Celery Beat Schedule** triggers a discovery task every 15 minutes.
-2.  The task uses the **GitHub API** to find repos matching your Admin criteria (themes, age, stars).
-3.  For each repo, a new **Celery Worker** is spawned.
-4.  The Worker securely clones the repo to a local temporary sandbox and runs **Semgrep**.
-5.  If issues are found, the **AI Engine** runs the Verifier -> Fixer -> Sandbox Test Loop.
-6.  If a fix succeeds, the **GitHub Service** forks the repo and submits a Pull Request.
-7.  The local sandbox is aggressively wiped to save disk space.
-8.  Throughout this process, exact token usage and USD costs are saved to **PostgreSQL** and broadcasted via **Redis Pub/Sub** to the **Next.js Frontend**.
+For an in-depth dive into the architecture, fallback strategies, and how to add new AI agents, please visit our dedicated documentation website located in the \`docs/\` folder!
+
+To run the docs locally, navigate to the \`docs\` folder, install the dependencies with \`npm install\`, and then run \`npx next dev\` to launch the documentation server on your local machine.
 
 ---
 
