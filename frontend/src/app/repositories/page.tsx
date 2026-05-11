@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Database, Shield, LayoutGrid } from 'lucide-react';
+import { Database, LayoutGrid } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
